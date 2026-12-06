@@ -1,6 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 mod desktop;
 #[cfg(target_os = "macos")]
@@ -18,8 +18,11 @@ fn main() {
     }
 
     let builder = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
             desktop::focus_existing(app);
+            if args.iter().skip(1).any(|arg| arg == "--preview-mini-yier") {
+                let _ = app.emit_to("main", "pet-preview-mini-yier", ());
+            }
         }))
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,

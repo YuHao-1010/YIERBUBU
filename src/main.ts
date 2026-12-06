@@ -23,6 +23,7 @@ import { makeupDurationMs, makeupNextFrameIn } from './makeupMotion';
 import { nosePickDurationMs, nosePickNextFrameIn } from './nosePick';
 import { drawCheekPinchFrame, pinchFramesReady, type CheekPinchMotion } from './cheekPinch';
 import { showKeyProjection } from './keyProjection';
+import { drawMiniYier, miniYierDurationMs, miniYierPaw, miniYierPlayPose } from './miniYier';
 import { tauri, type PetPreferences, type PetSettings } from './desktopApi';
 
 const contactProgress = 0.75;
@@ -221,7 +222,7 @@ async function startBearScene(
   let projectionEnabled = projectionControl.checked;
   const depths = new Map<KeyPlacement, number>();
   const mouse = { ...mouseHome };
-  const workstation = { pressDepths: depths, mouse, devicesFacePet: false };
+  const workstation = { pressDepths: depths, mouse, devicesFacePet: true };
   let character = syncCharacter();
 
   function setSceneOpacity(percentage: number): void {
@@ -278,6 +279,9 @@ async function startBearScene(
   let previousTime = 0;
   let typingStartedAt = -Infinity;
   let lastKeyPressAt = -Infinity;
+  let workKeyCount = 0;
+  let miniYierStartedAt: number | null = null;
+  let miniYierTimer: number | undefined;
   let sweat: { startedAt: number; lastPressAt: number } | null = null;
   let sweatIdleTimer: number | undefined;
   let lastActivityAt = performance.now();
@@ -512,8 +516,13 @@ async function startBearScene(
       return;
     }
     if (!fishing || amount === 0) {
-      headHitArea = drawBearScene(ctx, left.pose, right.pose, workstation, character, facing, headRub, sweatMotion,
-        undefined, 1, deskIdle);
+      const play = miniYierStartedAt !== null && character === '布布'
+        ? miniYierPlayPose(reducedMotion.matches ? 3570 : now - miniYierStartedAt)
+        : null;
+      headHitArea = drawBearScene(ctx, left.pose, play ? miniYierPaw(play) : right.pose,
+        workstation, character, play ? 'right' : facing, headRub, sweatMotion,
+        undefined, 1, deskIdle, false, play ? { x: (play.x - 430) / 12, y: 4 } : undefined);
+      if (play) drawMiniYier(ctx, workstation, play);
       return;
     }
 
@@ -641,6 +650,8 @@ async function startBearScene(
 
   function selectCharacter(next: Character): void {
     if (selectedCharacter === next) return;
+    stopMiniYier();
+    workKeyCount = 0;
     endEntrance();
     wakeFromIdle();
     if (stopHeadRub()) scheduleMotion();
@@ -699,7 +710,7 @@ async function startBearScene(
       const swing = approach(left.pose?.swing ?? 0, goal, immediate ? 1 : 1 - Math.exp(-18 * seconds), 0.004);
       mouseMoving = swing !== goal;
       if (swing > 0) {
-        leftTarget = { id: 'mouse', pose: { aim: mouseGripPoint(mouse), swing, pressDepth: 0, mouseGrip: 1 } };
+        leftTarget = { id: 'mouse', pose: { aim: mouseGripPoint(mouse, devicesFacePet, character === '一二'), swing, pressDepth: 0, mouseGrip: 1 } };
       }
     }
     const leftMoving = updateHand(left, leftTarget, seconds);
@@ -750,7 +761,7 @@ async function startBearScene(
     const handsMoving = updateScene(seconds);
     const idleEntering = !document.hidden && activeIdle !== null
       && time - activeIdle.startedAt < idleEnterDuration(activeIdle.kind);
-    if (keysMoving || handsMoving || sweat || idleExit || idleEntering || pendingSleep || characterSwitch || entranceStartedAt !== null || (exitStartedAt !== null && performance.now() - exitStartedAt < exitMs)) {
+    if (keysMoving || handsMoving || sweat || miniYierStartedAt !== null || idleExit || idleEntering || pendingSleep || characterSwitch || entranceStartedAt !== null || (exitStartedAt !== null && performance.now() - exitStartedAt < exitMs)) {
       frameId = requestAnimationFrame(animate);
     }
     else {
@@ -789,8 +800,37 @@ async function startBearScene(
     sweat = null;
   }
 
+  function stopMiniYier(): void {
+    window.clearTimeout(miniYierTimer);
+    miniYierTimer = undefined;
+    miniYierStartedAt = null;
+  }
+
+  function playMiniYier(): void {
+    stopMiniYier();
+    miniYierStartedAt = performance.now();
+    miniYierTimer = window.setTimeout(() => {
+      stopMiniYier();
+      scheduleMotion();
+    }, miniYierDurationMs);
+    scheduleMotion();
+  }
+
+  function scheduleMiniYierBreak(): void {
+    stopMiniYier();
+    if (character !== '布布' || ++workKeyCount < 45) return;
+    miniYierTimer = window.setTimeout(() => {
+      miniYierTimer = undefined;
+      if (!inputEnabled || document.hidden || characterSwitch || entranceStartedAt !== null
+        || exitStartedAt !== null || activeIdle || idleExit || pendingSleep || headRubGesture || cheekPinchGesture) return;
+      workKeyCount = 0;
+      playMiniYier();
+    }, 1300);
+  }
+
   function recordKeyPress(): void {
     const now = performance.now();
+    scheduleMiniYierBreak();
     if (now - lastKeyPressAt > rapidKeyGapMs) typingStartedAt = now;
     lastKeyPressAt = now;
     if (now - typingStartedAt <= sweatDelayMs) return;
@@ -1079,6 +1119,7 @@ async function startBearScene(
     // 失焦清空所有输入来源，防止系统把 keyup 送给其他窗口时留下压住的键。
     inputs.clear();
     motions.clear();
+    stopMiniYier();
     typingStartedAt = -Infinity;
     lastKeyPressAt = -Infinity;
     clearSweat();
@@ -1099,6 +1140,12 @@ async function startBearScene(
 
   window.addEventListener('blur', () => resetInput());
   if (petWindow) {
+    void petWindow.listen('pet-preview-mini-yier', () => {
+      if (character !== '布布' || exitStartedAt !== null) return;
+      endEntrance();
+      wakeFromIdle();
+      playMiniYier();
+    });
     void petWindow.listen<boolean>('pet-input-enabled', ({ payload }) => {
       if (inputEnabled === payload) return;
       inputEnabled = payload;

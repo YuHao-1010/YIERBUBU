@@ -602,10 +602,11 @@ function drawFrontPaw(ctx: CanvasRenderingContext2D, pose: PawPose, overlap: num
   return filledArm;
 }
 
-function posePaw(motion: PawMotion | null, reach: number, mirrored: boolean, bothExtended: number, toBear: DOMMatrix): PawPose {
+function posePaw(motion: PawMotion | null, reach: number, mirrored: boolean, bothExtended: number, toBear: DOMMatrix, character: Character): PawPose {
   const pressDepth = motion?.pressDepth ?? 0;
   const mouseGrip = motion?.mouseGrip ?? 0;
   const mouseReach = mouseGrip * reach;
+  const bubuGrip = character === '布布' ? mouseReach : 0;
   const lift = Math.sin(Math.PI * reach);
   const lowered = Math.max(0, 1 - reach / crossover) ** 2;
   const reference = pressDepth === 0 ? aRestPoint : sceneToBear.transformPoint(keyPoint(aKey, pressDepth));
@@ -620,7 +621,7 @@ function posePaw(motion: PawMotion | null, reach: number, mirrored: boolean, bot
   const oldContactY = key.y - 10 + 10 * (Math.cos(0.3) - Math.cos(oldAngle));
   // 握鼠标时肩位朝键盘左侧打开，掌心搭在鼠标背上。
   const keyRootX = 76 + clamp((x - 76) * 0.45, mirrored ? -7 : -15, 19) * reach;
-  const rootX = mix(keyRootX, 62, mouseReach);
+  const rootX = mix(keyRootX, 62 + 3 * bubuGrip, mouseReach);
   const shoulderForward = 7 * clamp((key.y - 184) / 28, 0, 1) * reach;
   const rootY = 143 - Math.max(0, 74 - rootX) * 0.3 + clamp((key.y - 185) * 0.1, -2.2, 2.6) * reach + shoulderForward;
   const targetX = x - rootX;
@@ -635,7 +636,7 @@ function posePaw(motion: PawMotion | null, reach: number, mirrored: boolean, bot
     x: 79 + (contactX - 79) * horizontalTravel,
     // 抬起阶段先离开后沿，再往各排不同深度落下。
     y: 155 + (reference.y - 10 - 155) * reach + (contactY - reference.y + 10) * forwardTravel
-      - 18 * lift + 28 * lowered,
+      - 18 * lift + 28 * lowered - 2.5 * bubuGrip,
   };
   const angle = mix(oldAngle + (-1.05 - oldAngle) * (1 - reach), Math.atan2(rootX - palm.x, Math.max(8, palm.y - rootY)), weight);
   const normalX = Math.cos(angle);
@@ -650,7 +651,7 @@ function posePaw(motion: PawMotion | null, reach: number, mirrored: boolean, bot
     y: outerRootY - shoulderForward * (1 - mouseReach),
   };
   const shoulderRun = length * 0.46;
-  const sideCurve = clamp((length - 22) * 0.16, 0, 7);
+  const sideCurve = clamp((length - 22) * 0.16, 0, 7) + 3 * bubuGrip;
   const armpitRun = Math.min(13, length * 0.26);
   const armpit = { x: rootX + 11.2 * normalX + armpitRun * alongX, y: rootY + 11.2 * normalY + armpitRun * alongY };
   const insideRun = (length - armpitRun) * 0.37;
@@ -661,7 +662,7 @@ function posePaw(motion: PawMotion | null, reach: number, mirrored: boolean, bot
   };
   const pose = poseLongReach({
     palm, reach, angle, pressDepth, mouseReach,
-    palmRadius: mix(palmRadius, 9.4, mouseReach),
+    palmRadius: mix(palmRadius, 9.4, mouseReach) + 1.4 * bubuGrip,
     shoulder: mixPoint(oldShoulder, shoulder, weight),
     outerControl: mixPoint(
       { x: oldShoulder.x - 12 - 5 * reach, y: oldShoulder.y + 7 },
@@ -814,8 +815,8 @@ export function drawBearScene(
     }
   }
   const toBear = bodyTransform === bearToScene ? sceneToBear : bodyTransform.inverse();
-  const left = posePaw(leftMotion, leftReach, false, bothExtended, toBear);
-  const right = rightMotion && rightReach > 0 ? posePaw(rightMotion, rightReach, true, bothExtended, toBear) : null;
+  const left = posePaw(leftMotion, leftReach, false, bothExtended, toBear, character);
+  const right = rightMotion && rightReach > 0 ? posePaw(rightMotion, rightReach, true, bothExtended, toBear, character) : null;
   positionShoulder(left, neckLift);
   if (right) positionShoulder(right, neckLift, frontOverlap);
   const headFacing = rub.amount > 0 || deskIdle ? 'left' : facing;

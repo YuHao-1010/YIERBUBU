@@ -53,7 +53,7 @@ impl Default for Preferences {
             opacity: 100,
             always_on_top: true,
             key_projection: false,
-            devices_face_pet: false,
+            devices_face_pet: true,
         }
     }
 }

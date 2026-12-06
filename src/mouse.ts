@@ -15,14 +15,24 @@ const body = new Path2D(`
 `);
 const buttons = new Path2D('M -19 -5 Q 0 -8 19 -5 M 0 -30 V -24 M 0 -12 V -7');
 
-export function mouseGripPoint({ x, y }: MousePosition): MousePosition {
+function mouseDrawPosition(position: MousePosition, pink: boolean): MousePosition {
+  return pink ? position : { x: position.x + 7, y: position.y - 34 };
+}
+
+export function mouseGripPoint(position: MousePosition, devicesFacePet: boolean, pink: boolean): MousePosition {
+  const { x, y } = mouseDrawPosition(position, pink);
   // 右爪从画面中间伸向左侧鼠标，落在靠近小熊的一边。
+  if (devicesFacePet) {
+    const angle = Math.PI + keyboardDepthAngle;
+    return { x: x - 7 * Math.cos(angle) + 10 * Math.sin(angle), y: y - 7 * Math.sin(angle) - 10 * Math.cos(angle) };
+  }
   return { x: x + 7, y: y + 5 };
 }
 
 export function drawMouse(ctx: CanvasRenderingContext2D, position: MousePosition, pink: boolean, devicesFacePet: boolean): void {
   ctx.save();
-  ctx.translate(position.x, position.y);
+  const { x, y } = mouseDrawPosition(position, pink);
+  ctx.translate(x, y);
   ctx.rotate(devicesFacePet ? Math.PI + keyboardDepthAngle : 0.12);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
