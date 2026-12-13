@@ -6,8 +6,7 @@ const clips = Object.values(import.meta.glob<string>('./assets/daydream/*.mp4', 
   eager: true, query: '?url', import: 'default',
 }));
 
-export const daydreamDurationMs = 7000;
-export const daydreamPlaybackMs = 5800;
+export const daydreamDurationMs = 22_000;
 export const daydreamCloseMs = 220;
 export function daydreamPetLayout(openness: number) {
   return { x: 90 * openness, y: 152 * openness, scale: 1 - 0.3 * openness };

@@ -24,7 +24,7 @@ import { nosePickDurationMs, nosePickNextFrameIn } from './nosePick';
 import { drawCheekPinchFrame, pinchFramesReady, type CheekPinchMotion } from './cheekPinch';
 import { showKeyProjection } from './keyProjection';
 import { drawMiniYier, miniYierDurationMs, miniYierPaw, miniYierPlayPose } from './miniYier';
-import { daydreamCloseMs, daydreamDurationMs, daydreamPetLayout, daydreamPlaybackMs, drawDaydream, nextDaydreamClip } from './daydream';
+import { daydreamCloseMs, daydreamDurationMs, daydreamPetLayout, drawDaydream, nextDaydreamClip } from './daydream';
 import { tauri, type PetPreferences, type PetSettings } from './desktopApi';
 
 const contactProgress = 0.75;
@@ -859,10 +859,8 @@ async function startBearScene(
     daydream = { video, startedAt: now, endsAt: now + daydreamDurationMs };
     video.addEventListener('loadeddata', () => {
       if (daydream?.video !== video) return;
-      if (!reducedMotion.matches && Number.isFinite(video.duration)) {
-        video.playbackRate = Math.min(1, video.duration * 1000 / daydreamPlaybackMs);
-        daydream.endsAt = Math.min(daydream.endsAt, performance.now()
-          + video.duration * 1000 / video.playbackRate + daydreamCloseMs);
+      if (Number.isFinite(video.duration) && video.duration > 0) {
+        daydream.endsAt = Math.min(daydream.endsAt, performance.now() + video.duration * 1000 + daydreamCloseMs);
       }
       scheduleMotion();
     }, { once: true });
