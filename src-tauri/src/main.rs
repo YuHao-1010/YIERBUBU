@@ -23,6 +23,9 @@ fn main() {
             if args.iter().skip(1).any(|arg| arg == "--preview-mini-yier") {
                 let _ = app.emit_to("main", "pet-preview-mini-yier", ());
             }
+            if args.iter().skip(1).any(|arg| arg == "--preview-daydream") {
+                let _ = app.emit_to("main", "pet-preview-daydream", ());
+            }
         }))
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,

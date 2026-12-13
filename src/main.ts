@@ -24,6 +24,7 @@ import { nosePickDurationMs, nosePickNextFrameIn } from './nosePick';
 import { drawCheekPinchFrame, pinchFramesReady, type CheekPinchMotion } from './cheekPinch';
 import { showKeyProjection } from './keyProjection';
 import { drawMiniYier, miniYierDurationMs, miniYierPaw, miniYierPlayPose } from './miniYier';
+import { daydreamCloseMs, daydreamDurationMs, daydreamPetLayout, daydreamPlaybackMs, drawDaydream, nextDaydreamClip } from './daydream';
 import { tauri, type PetPreferences, type PetSettings } from './desktopApi';
 
 const contactProgress = 0.75;
@@ -282,9 +283,12 @@ async function startBearScene(
   let workKeyCount = 0;
   let miniYierStartedAt: number | null = null;
   let miniYierTimer: number | undefined;
+  let daydream: { video: HTMLVideoElement; startedAt: number; endsAt: number } | null = null;
+  let thoughtLayout = daydreamPetLayout(0);
   let sweat: { startedAt: number; lastPressAt: number } | null = null;
   let sweatIdleTimer: number | undefined;
   let lastActivityAt = performance.now();
+  let daydreamAttemptedForAt = -Infinity;
   let activeIdle: { kind: IdleKind; startedAt: number } | null = null;
   let idleExit: IdleExit | null = null;
   let pendingSleep = false;
@@ -358,8 +362,15 @@ async function startBearScene(
     return Math.max(lastActivityAt + shortIdleDelayMs, lastShortIdleEndedAt + shortIdleCooldownMs);
   }
 
+  function nextDaydreamAt(): number {
+    if (character !== '布布' || selectedCharacter !== character || !inputEnabled
+      || characterSwitch || miniYierStartedAt !== null || daydream || headRubGesture || cheekPinchGesture
+      || daydreamAttemptedForAt === lastActivityAt) return Infinity;
+    return lastActivityAt + 10_000;
+  }
+
   function nextIdleWaitMs(now: number): number {
-    return Math.min(lastActivityAt + idleDelayMs, nextShortIdleAt()) - now;
+    return Math.min(lastActivityAt + idleDelayMs, nextShortIdleAt(), nextDaydreamAt()) - now;
   }
 
   function startIdle(kind: IdleKind, now: number): void {
@@ -459,6 +470,7 @@ async function startBearScene(
     const now = performance.now();
     ctx.setTransform(canvas.width / scene.width, 0, 0, canvas.height / scene.height, 0, 0);
     ctx.clearRect(0, 0, scene.width, scene.height);
+    thoughtLayout = daydreamPetLayout(0);
     if (exitStartedAt !== null) {
       const elapsed = Math.min(now - exitStartedAt, exitMs);
       headHitArea = null;
@@ -516,13 +528,23 @@ async function startBearScene(
       return;
     }
     if (!fishing || amount === 0) {
+      if (daydream && now >= daydream.endsAt) clearDaydream();
+      const thought = character === '布布' ? daydream : null;
+      const openness = !thought ? 0 : reducedMotion.matches ? 1 : smoothStep((now - thought.startedAt) / 550)
+        * smoothStep((thought.endsAt - now) / daydreamCloseMs);
       const play = miniYierStartedAt !== null && character === '布布'
         ? miniYierPlayPose(reducedMotion.matches ? 3570 : now - miniYierStartedAt)
         : null;
+      thoughtLayout = daydreamPetLayout(openness);
+      ctx.save();
+      ctx.translate(thoughtLayout.x, thoughtLayout.y);
+      ctx.scale(thoughtLayout.scale, thoughtLayout.scale);
       headHitArea = drawBearScene(ctx, left.pose, play ? miniYierPaw(play) : right.pose,
-        workstation, character, play ? 'right' : facing, headRub, sweatMotion,
-        undefined, 1, deskIdle, false, play ? { x: (play.x - 430) / 12, y: 4 } : undefined);
+        workstation, character, play ? 'right' : thought ? 'center' : facing, headRub, thought ? null : sweatMotion,
+        undefined, 1, deskIdle, false, thought ? { x: 5, y: -10 } : play ? { x: (play.x - 430) / 12, y: 4 } : undefined);
       if (play) drawMiniYier(ctx, workstation, play);
+      ctx.restore();
+      if (thought) drawDaydream(ctx, thought.video, openness);
       return;
     }
 
@@ -611,6 +633,9 @@ async function startBearScene(
       // 移动鼠标时只记录时间，等到原来的定时器到期再按最新活动时间计算下一步。
       if (now >= lastActivityAt + idleDelayMs) {
         startIdle(pickLongIdle(now), now);
+      } else if (now >= nextDaydreamAt()) {
+        daydreamAttemptedForAt = lastActivityAt;
+        playDaydream();
       } else if (now >= nextShortIdleAt()) {
         shortIdleAttemptedForAt = lastActivityAt;
         shortIdleDelayMs = randomShortIdleDelay();
@@ -635,6 +660,15 @@ async function startBearScene(
 
   function wakeFromIdle(): void {
     const now = performance.now();
+    if (daydream) {
+      if (reducedMotion.matches) {
+        clearDaydream();
+        render();
+      } else {
+        daydream.endsAt = Math.min(daydream.endsAt, now + daydreamCloseMs);
+        scheduleMotion();
+      }
+    }
     lastActivityAt = now;
     pendingSleep = false;
     if (activeIdle !== null) {
@@ -651,6 +685,7 @@ async function startBearScene(
   function selectCharacter(next: Character): void {
     if (selectedCharacter === next) return;
     stopMiniYier();
+    clearDaydream();
     workKeyCount = 0;
     endEntrance();
     wakeFromIdle();
@@ -761,7 +796,7 @@ async function startBearScene(
     const handsMoving = updateScene(seconds);
     const idleEntering = !document.hidden && activeIdle !== null
       && time - activeIdle.startedAt < idleEnterDuration(activeIdle.kind);
-    if (keysMoving || handsMoving || sweat || miniYierStartedAt !== null || idleExit || idleEntering || pendingSleep || characterSwitch || entranceStartedAt !== null || (exitStartedAt !== null && performance.now() - exitStartedAt < exitMs)) {
+    if (keysMoving || handsMoving || sweat || daydream || miniYierStartedAt !== null || idleExit || idleEntering || pendingSleep || characterSwitch || entranceStartedAt !== null || (exitStartedAt !== null && performance.now() - exitStartedAt < exitMs)) {
       frameId = requestAnimationFrame(animate);
     }
     else {
@@ -804,6 +839,44 @@ async function startBearScene(
     window.clearTimeout(miniYierTimer);
     miniYierTimer = undefined;
     miniYierStartedAt = null;
+  }
+
+  function clearDaydream(): void {
+    if (!daydream) return;
+    daydream.video.pause();
+    daydream = null;
+  }
+
+  function playDaydream(): boolean {
+    const clip = nextDaydreamClip();
+    if (!clip) return false;
+    clearDaydream();
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.src = clip;
+    const now = performance.now();
+    daydream = { video, startedAt: now, endsAt: now + daydreamDurationMs };
+    video.addEventListener('loadeddata', () => {
+      if (daydream?.video !== video) return;
+      if (!reducedMotion.matches && Number.isFinite(video.duration)) {
+        video.playbackRate = Math.min(1, video.duration * 1000 / daydreamPlaybackMs);
+        daydream.endsAt = Math.min(daydream.endsAt, performance.now()
+          + video.duration * 1000 / video.playbackRate + daydreamCloseMs);
+      }
+      scheduleMotion();
+    }, { once: true });
+    if (!reducedMotion.matches) void video.play().catch(() => {
+      if (daydream?.video === video) clearDaydream();
+    });
+    window.setTimeout(() => {
+      if (daydream?.video === video) {
+        clearDaydream();
+        scheduleMotion();
+      }
+    }, daydreamDurationMs);
+    scheduleMotion();
+    return true;
   }
 
   function playMiniYier(): void {
@@ -1060,8 +1133,9 @@ async function startBearScene(
       return;
     }
     const point = scenePoint(event);
+    const { x, y, scale } = thoughtLayout;
     const key = fishingFrameVisible || characterSwitch || entranceStartedAt !== null
-      ? undefined : keyAtPoint(point.x, point.y, workstation.devicesFacePet);
+      ? undefined : keyAtPoint((point.x - x) / scale, (point.y - y) / scale, workstation.devicesFacePet);
     if (!key) {
       if (event.isPrimary && event.pointerType === 'mouse' && !activeIdle && !idleExit && isOnCheek(point)) {
         canvas.setPointerCapture(event.pointerId);
@@ -1120,6 +1194,7 @@ async function startBearScene(
     inputs.clear();
     motions.clear();
     stopMiniYier();
+    clearDaydream();
     typingStartedAt = -Infinity;
     lastKeyPressAt = -Infinity;
     clearSweat();
@@ -1140,6 +1215,13 @@ async function startBearScene(
 
   window.addEventListener('blur', () => resetInput());
   if (petWindow) {
+    void petWindow.listen('pet-preview-daydream', () => {
+      if (character !== '布布' || exitStartedAt !== null) return;
+      endEntrance();
+      wakeFromIdle();
+      stopMiniYier();
+      playDaydream();
+    });
     void petWindow.listen('pet-preview-mini-yier', () => {
       if (character !== '布布' || exitStartedAt !== null) return;
       endEntrance();
