@@ -1,3 +1,4 @@
+import {equipped} from './outfit';
 export interface ChairMotion {
   camera: DOMMatrix;
   swivel: number;
@@ -28,5 +29,12 @@ export function redrawWhenChairLoads(render: () => void): void {
 export function drawSwivelChair(ctx: CanvasRenderingContext2D, swivel: number, pink: boolean): void {
   const image = pink ? pinkChair : chair;
   if (!image.complete || image.naturalWidth === 0) return;
+  if(equipped.has(3)){
+    ctx.fillStyle='#514682';ctx.strokeStyle='#28213e';ctx.lineWidth=3;
+    ctx.beginPath();ctx.roundRect(58,86,146,145,24);ctx.fill();ctx.stroke();
+    ctx.strokeStyle='#beb0ff';ctx.lineWidth=5;
+    ctx.beginPath();ctx.roundRect(66,94,130,127,18);ctx.stroke();
+    return;
+  }
   ctx.drawImage(image, 62 + 3 * swivel, 114 - swivel, sheetWidth * scale, layerHeight * scale);
 }

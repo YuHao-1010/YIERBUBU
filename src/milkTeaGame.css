@@ -1,0 +1,79 @@
+.milk-tea-game {
+  width: min(94vw, 310px);
+  max-width: none;
+  margin: auto;
+  border: 1px solid #bd917c;
+  border-radius: 17px;
+  padding: clamp(6px, 3vmin, 12px);
+  background: #fff6e9;
+  color: #4d3028;
+  font: clamp(11px, 5vmin, 15px)/1.25 system-ui, sans-serif;
+}
+.milk-tea-game::backdrop { background: #462c2a48; }
+.milk-tea-game header, .milk-tea-game footer, .milk-tea-score {
+  display: flex; justify-content: space-between; align-items: center; gap: 6px;
+}
+.milk-tea-game [hidden] { display: none; }
+.milk-tea-score { margin: 4px 0; font-variant-numeric: tabular-nums; }
+.milk-tea-field {
+  position: relative;
+  height: 49vh;
+  overflow: hidden;
+  border: 1px solid #e3bd9c;
+  border-radius: 9px;
+  background: linear-gradient(#f8ded1, #f8eacb);
+}
+.milk-tea-field:focus-visible { outline: 2px solid #9f6350; outline-offset: -2px; }
+.milk-tea-cup, .milk-tea-tray { position: absolute; transform: translateX(-50%); pointer-events: none; }
+.milk-tea-cup { width: min(17%, 15vh); height: auto; z-index: 1; transform: translate(-50%, -95%); }
+.milk-tea-tray { width: min(34%, 28vh); bottom: 0; }
+.milk-tea-tray canvas { display: block; width: 100%; height: auto; }
+.milk-tea-plate {
+  position: absolute; left: 9%; right: 9%; top: 71%; height: 14%;
+  border: 1px solid #936d60; border-radius: 50%;
+  background: #fff8e9; box-shadow: inset 0 -2px #e6c7ae, 0 2px #936d60;
+}
+.milk-tea-plate::before, .milk-tea-plate::after {
+  content: ''; position: absolute; top: 46%; width: 19%; height: 74%;
+  border: 1px solid #704637; border-radius: 50%; background: #dfaa89;
+}
+.milk-tea-plate::before { left: -3%; }
+.milk-tea-plate::after { right: -3%; }
+.milk-tea-game footer { margin-top: 5px; }
+.milk-tea-game button {
+  border: 1px solid #d7a68d; border-radius: 7px; padding: 1px 7px; color: inherit; background: #ffead8; font: inherit;
+}
+.pantry p {margin:5px 0;color:#9c4944;font-weight:bold}
+.pantry > button {display:block;width:100%;margin:4px 0;background:#ffe4c6;border:1px solid #d9ab89;padding:5px;border-radius:10px;color:#673830;font:inherit}
+.pantry > button:disabled {opacity:.55}
+.pantry > button:enabled:hover {background:#ffd3ad}
+.pantry small {display:block;font-size: .78em}
+.bubbles canvas {display:block;width:min(82vw,105vh);max-width:100%;margin:4px auto;border-radius:8px}
+.bubbles footer {font-size:.82em}
+.park section:not([hidden]),.pantry section:not([hidden]) {display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:5px 0}
+.park section button,.pantry section button {padding:6px 2px;font-size:.9em}
+.park canvas {width:100%;touch-action:none;cursor:pointer;border-radius:10px;margin-top:4px}
+.park small {font-size:.78em}
+.pantry section button:disabled {opacity:.52}
+.milk-tea-game { box-sizing:border-box; max-height:96dvh; padding:clamp(5px,2.7vmin,12px); border:2px solid #b87959; box-shadow:0 3px 0 #8a553c33; }
+.milk-tea-game header strong {letter-spacing:.03em}
+.milk-tea-game header button {border-radius:50%;width:1.65em;height:1.65em;padding:0;background:#fffaf1}
+.milk-tea-game button:enabled {cursor:pointer}
+.milk-tea-game button:enabled:hover {background:#ffd5ad}
+.milk-tea-game button:focus-visible {outline:2px solid #965747;outline-offset:1px}
+.bubbles canvas {width:min(100%,calc((95dvh - 5.6em) * 9 / 7));outline:0}
+.bubbles footer button,.park footer button {white-space:nowrap}
+.pantry nav {display:flex;background:#f8e4d1;padding:2px;border-radius:9px}
+.pantry nav button {flex:1;border:0;background:transparent}
+.milk-tea-game.pantry nav button[aria-pressed=true] {background:#87482f;color:white}
+.pantry section button,.park section button {background:#fffdf7;font-weight:600;border-radius:10px}
+.pantry section button:first-child:last-child,.park section button:last-child,.pantry section button:nth-child(5) {grid-column:span 2}
+.pantry section button:disabled {color:#876e64;opacity:.78;background:#f4e9e0}
+.pantry small,.park small {color:#815746}
+.park canvas {outline:0;display:block;max-height:calc(96dvh - 6em);object-fit:contain}
+@media(max-height:240px){
+ .milk-tea-game {font-size:clamp(10px,5.4vmin,12px);padding:4px}
+ .park section button,.pantry section button {padding:3px 1px}
+ .pantry p {margin:2px 0}
+ .bubbles canvas {width:min(100%,calc((92dvh - 5em) * 9 / 7))}
+}

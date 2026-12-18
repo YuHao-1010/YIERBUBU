@@ -1,0 +1,46 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #fff6e9; color: #4d3028; font: 16px system-ui, sans-serif; }
+.mining-game {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 8px;
+  width: min(100%, 1280px);
+  height: 100dvh;
+  margin: auto;
+  padding: clamp(8px, 2vw, 20px);
+}
+.mining-game .milk-tea-score, .mining-game footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+}
+.mining-game canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #59363e;
+}
+.mining-controls {
+  display: flex;
+  gap: 8px;
+}
+.mining-controls button { flex: 1; min-width: 0; }
+.mining-game footer { min-height: 1.35em; }
+.mining-game button {
+  border: 1px solid #d7a68d; border-radius: 8px; padding: 5px 12px;
+  color: inherit; background: #ffead8; font: inherit;
+}
+.mine-shop { width:min(420px,92vw); border:2px solid #bb7853; border-radius:20px; padding:18px; color:#573428; background:#fff6e9; text-align:center; }
+.mine-shop::backdrop { background:#35172891; }
+.mine-shop h2, .mine-shop p { margin:0 0 10px; }
+.mine-shop section button { display:flex; align-items:center; justify-content:space-between; width:100%; margin:5px 0; text-align:left; background:#fffdf6; }
+.mine-shop small { display:block; }
+.mine-shop > button { margin-top:8px; background:#ffcc83; }
+.mining-game button:enabled { cursor:pointer; }
+.mining-game button:enabled:hover { background:#ffd596; }
+.mining-game button:disabled { opacity:.58; }
+@media(max-width:650px),(max-height:510px){.mining-game {font-size:13px;} .mining-game button{padding:4px;} }

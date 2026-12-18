@@ -204,7 +204,8 @@ export function createKeycapProjection(key: KeyPlacement, character: keyof typeo
   canvas.width = Math.ceil(width * resolution);
   canvas.height = Math.ceil(height * resolution);
   const ctx = canvas.getContext('2d')!;
-  const palette = palettes[character];
+  const palette = equipped.has(2) ? {...palettes[character],deck:'#a5dacd',frame:'#52817e',side:'#6aa09e',
+    base:{released:'#e4fff7',pressed:'#91cabb'},primary:{released:'#ffb4c2',pressed:'#dd8190'}} : palettes[character];
   ctx.scale(resolution, resolution);
   ctx.translate(padding - projection.c * depth, padding);
   ctx.transform(projection.a, projection.b, projection.c, projection.d, 0, 0);
@@ -220,6 +221,7 @@ export function createKeycapProjection(key: KeyPlacement, character: keyof typeo
   return { canvas, center, width, light: palette.primary };
 }
 
+import {equipped} from './outfit';
 export function drawKeyboard(
   ctx: CanvasRenderingContext2D, pressDepths: ReadonlyMap<KeyPlacement, number>, character: keyof typeof palettes,
   devicesFacePet: boolean,

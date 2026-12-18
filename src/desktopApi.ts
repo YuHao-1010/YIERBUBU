@@ -1,6 +1,7 @@
 import type { Character } from './bearScene';
 
 interface PetWindow {
+  close(): Promise<void>;
   startDragging(): Promise<void>;
   listen<T>(event: string, callback: (event: { payload: T }) => void): Promise<() => void>;
 }

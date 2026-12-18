@@ -1,3 +1,4 @@
+import {drawSnack,drawRibbon} from './snack';
 import './style.css';
 import { keyAtPoint, keyForCode, keyPoint, keyPosition, type KeyPlacement } from './keyboard';
 import { mouseGripPoint, mouseHome, type MousePosition } from './mouse';
@@ -25,6 +26,11 @@ import { drawCheekPinchFrame, pinchFramesReady, type CheekPinchMotion } from './
 import { showKeyProjection } from './keyProjection';
 import { drawMiniYier, miniYierDurationMs, miniYierPaw, miniYierPlayPose } from './miniYier';
 import { daydreamCloseMs, daydreamDurationMs, daydreamPetLayout, drawDaydream, nextDaydreamClip } from './daydream';
+import {park} from './park';
+import {equipped} from './outfit';
+import { bearStore,wallet,type EventKind } from './wallet';
+import { bubbles } from './bubbles';
+import { createMilkTeaGame } from './milkTeaGame';
 import { tauri, type PetPreferences, type PetSettings } from './desktopApi';
 
 const contactProgress = 0.75;
@@ -288,6 +294,56 @@ async function startBearScene(
   let sweat: { startedAt: number; lastPressAt: number } | null = null;
   let sweatIdleTimer: number | undefined;
   let lastActivityAt = performance.now();
+  function resumeAfterGame(): void {
+    wakeFromIdle();
+    scheduleIdleTick(performance.now());
+  }
+  const milkTeaGame = createMilkTeaGame(resumeAfterGame);
+
+  const arena = bubbles(resumeAfterGame);
+  const games=park(resumeAfterGame);
+  let eventKind:EventKind|undefined;
+  let eventAt=0,animation=0;
+  function stopEvent(){
+    cancelAnimationFrame(animation);
+    eventKind=undefined;
+  }
+  function perform(kind:EventKind){
+    stopEvent();
+    activeIdle=null;
+    clearDaydream();
+    stopMiniYier();
+    idleExit=null;
+    const now=performance.now();
+    if(kind==='tea'||kind==='boba')startIdle(kind,now);
+    else {
+      eventKind=kind;eventAt=now;
+      if(kind==='chat')startIdle('phone',now);
+      const step=()=>{
+        if(!eventKind)return;
+        if(performance.now()-eventAt>(kind==='leave'?exitMs+500:5200)){
+          stopEvent();wakeFromIdle();render();return;
+        }
+        render();animation=requestAnimationFrame(step);
+      };
+      animation=requestAnimationFrame(step);
+    }
+    render();scheduleIdleTick(now);
+  }
+  const store=bearStore(()=>{resumeAfterGame();render()},perform);
+  let lastSpecial='';
+  window.setInterval(()=>{
+    const date=new Date(),h=date.getHours(),m=date.getMinutes();
+    const action=h===18&&m===0?'leave':h===17&&m>=45&&m%5===0?'watch':
+      date.getDay()===5&&h===16&&m===0?'party':null;
+    const id=date.toDateString()+h+m;
+    if(action&&lastSpecial!==id&&!isGameOpen()&&!document.hidden&&exitStartedAt===null&&performance.now()-lastActivityAt>2500){
+      lastSpecial=id;perform(action);
+    }
+  },15000);
+  function isGameOpen(): boolean {
+    return games.open || milkTeaGame.open || store.open || arena.open;
+  }
   let daydreamAttemptedForAt = -Infinity;
   let activeIdle: { kind: IdleKind; startedAt: number } | null = null;
   let idleExit: IdleExit | null = null;
@@ -471,6 +527,9 @@ async function startBearScene(
     ctx.setTransform(canvas.width / scene.width, 0, 0, canvas.height / scene.height, 0, 0);
     ctx.clearRect(0, 0, scene.width, scene.height);
     thoughtLayout = daydreamPetLayout(0);
+    if(eventKind==='leave'&&exitStartedAt===null){
+      drawExit(ctx,now-eventAt,character,workstation);return;
+    }
     if (exitStartedAt !== null) {
       const elapsed = Math.min(now - exitStartedAt, exitMs);
       headHitArea = null;
@@ -538,10 +597,50 @@ async function startBearScene(
       thoughtLayout = daydreamPetLayout(openness);
       ctx.save();
       ctx.translate(thoughtLayout.x, thoughtLayout.y);
+      if(eventKind==='party' && !reducedMotion.matches)ctx.translate(Math.sin((now-eventAt)/150)*9,-Math.abs(Math.sin((now-eventAt)/145))*11);
       ctx.scale(thoughtLayout.scale, thoughtLayout.scale);
+      const snack=eventKind==='cake'||eventKind==='yam';
       headHitArea = drawBearScene(ctx, left.pose, play ? miniYierPaw(play) : right.pose,
-        workstation, character, play ? 'right' : thought ? 'center' : facing, headRub, thought ? null : sweatMotion,
-        undefined, 1, deskIdle, false, thought ? { x: 5, y: -10 } : play ? { x: (play.x - 430) / 12, y: 4 } : undefined);
+        workstation, character, play ? 'right' : (thought||snack) ? 'center' : facing, headRub, thought ? null : sweatMotion,
+        undefined, 1, deskIdle, false, thought ? { x: 5, y: -10 } : play ? { x: (play.x - 430) / 12, y: 4 } : undefined, snack);
+      ctx.save();
+      ctx.setTransform(headHitArea.transform);
+      const t=(now-eventAt)/1000;
+      const icon=(symbol:string,x:number,y:number,size:number)=>{
+        ctx.font=size+'px "Segoe UI Emoji",sans-serif';ctx.textAlign='center';ctx.fillText(symbol,x,y);
+      };
+      if(equipped.has(4))icon('🧣',126,174,43);
+      if(equipped.has(0))drawRibbon(ctx);
+      if(eventKind==='party'){
+        ctx.fillStyle='#302537';
+        for(const x of [65,119]){ctx.beginPath();ctx.roundRect(x,98,47,26,10);ctx.fill()}
+        ctx.fillRect(108,104,15,5);icon('🎵',194,68+7*Math.sin(t*6),32);
+      }
+      if(eventKind==='cake'||eventKind==='yam')drawSnack(ctx,eventKind,t,character);
+      if(eventKind==='call'){
+        ctx.save();
+        ctx.translate(168,166);ctx.rotate(.40+.26*Math.sin(t*6));
+        ctx.fillStyle=character==='布布'?'#e2ab8e':'#fffaf4';ctx.strokeStyle='#502c23';ctx.lineWidth=3;
+        ctx.beginPath();ctx.roundRect(-11,-40,22,49,11);ctx.fill();ctx.stroke();ctx.restore();
+      }
+      if(eventKind==='watch')icon('⌚',186,135+6*Math.sin(t*4),36);
+      ctx.restore();
+      if(equipped.has(1)){
+        ctx.save();ctx.globalCompositeOperation='destination-over';ctx.fillStyle='#b8dbc8';ctx.beginPath();ctx.roundRect(84,368,438,62,18);ctx.fill();ctx.restore();
+        icon('🪴',522,378,66);
+      }
+      if(eventKind==='call'||eventKind==='chat'||eventKind==='watch'){
+        ctx.save();ctx.fillStyle='#fff6e4';ctx.strokeStyle='#784c40';ctx.lineWidth=4;
+        ctx.beginPath();ctx.roundRect(414,28,176,eventKind==='call'?164:66,24);ctx.fill();ctx.stroke();
+        ctx.fillStyle='#583635';ctx.font='bold 22px sans-serif';ctx.textAlign='center';
+        const line=t<2.5?'一起吃饭吗？':'好呀，等我～';
+        ctx.fillText(eventKind==='watch'?'快下班啦！':line,502,70);
+        if(eventKind==='call'){
+          ctx.translate(502,172+3*Math.sin(t*5));ctx.scale(.245,.245);ctx.translate(-295,-390);
+          drawBearScene(ctx,null,null,workstation,character==='布布'?'一二':'布布','center',{x:0,y:0,amount:0},null,undefined,0,null,true);
+        }
+        ctx.restore();
+      }
       if (play) drawMiniYier(ctx, workstation, play);
       ctx.restore();
       if (thought) drawDaydream(ctx, thought.video, openness);
@@ -622,7 +721,7 @@ async function startBearScene(
     window.clearTimeout(idleTimer);
     idleTimer = undefined;
     idleTimerAt = Infinity;
-    if (document.hidden || entranceStartedAt !== null || exitStartedAt !== null) return;
+    if (document.hidden || isGameOpen() || entranceStartedAt !== null || exitStartedAt !== null) return;
 
     const now = performance.now();
     if (activeIdle === null) {
@@ -635,7 +734,8 @@ async function startBearScene(
         startIdle(pickLongIdle(now), now);
       } else if (now >= nextDaydreamAt()) {
         daydreamAttemptedForAt = lastActivityAt;
-        playDaydream();
+        if(Math.random()<.2)perform(wallet().love>=5&&Math.random()<.5?'call':'chat');
+        else playDaydream();
       } else if (now >= nextShortIdleAt()) {
         shortIdleAttemptedForAt = lastActivityAt;
         shortIdleDelayMs = randomShortIdleDelay();
@@ -655,10 +755,13 @@ async function startBearScene(
   }
 
   function recordActivity(): void {
-    if (inputEnabled) wakeFromIdle();
+    if(eventKind==='cake'||eventKind==='yam')return;
+    if(eventKind && !['chat','call','watch'].includes(eventKind) && performance.now()-eventAt<2500)return;
+    if (inputEnabled && !isGameOpen()) wakeFromIdle();
   }
 
   function wakeFromIdle(): void {
+    if(eventKind){stopEvent();render()}
     const now = performance.now();
     if (daydream) {
       if (reducedMotion.matches) {
@@ -944,7 +1047,7 @@ async function startBearScene(
   }
 
   window.addEventListener('keydown', (event) => {
-    if (!inputEnabled || exitStartedAt !== null) return;
+    if (isGameOpen() || !inputEnabled || exitStartedAt !== null) return;
     recordActivity();
     if (event.target instanceof Element && header.contains(event.target)
       && (event.code === 'Space' || event.code === 'Enter' || event.code.startsWith('Arrow'))) return;
@@ -955,7 +1058,7 @@ async function startBearScene(
   });
 
   window.addEventListener('keyup', (event) => {
-    if (!inputEnabled || exitStartedAt !== null) return;
+    if (isGameOpen() || !inputEnabled || exitStartedAt !== null) return;
     recordActivity();
     const source = `key:${event.code}`;
     if (!inputs.has(source)) return;
@@ -1213,6 +1316,18 @@ async function startBearScene(
 
   window.addEventListener('blur', () => resetInput());
   if (petWindow) {
+    function openGame(game: HTMLDialogElement): void {
+      if (isGameOpen() || exitStartedAt !== null) return;
+      endEntrance();
+      wakeFromIdle();
+      resetInput();
+      game.showModal();
+      game.dispatchEvent(new Event('pet-game-start'));
+    }
+    void petWindow.listen('pet-park',()=>openGame(games));
+    void petWindow.listen('pet-shop',()=>openGame(store));
+    void petWindow.listen('pet-bubbles',()=>openGame(arena));
+    void petWindow.listen('pet-milk-tea-game', () => openGame(milkTeaGame));
     void petWindow.listen('pet-preview-daydream', () => {
       if (character !== '布布' || exitStartedAt !== null) return;
       endEntrance();
@@ -1247,6 +1362,7 @@ async function startBearScene(
       selectCharacter(payload.character);
     });
     void petWindow.listen<PetAction>('pet-input', ({ payload }) => {
+      if (isGameOpen()) return;
       if (payload.kind === 'reset') nativeMouse = false;
       if (!inputEnabled || document.hidden || exitStartedAt !== null) return;
       if (payload.kind !== 'reset') recordActivity();
@@ -1281,6 +1397,10 @@ async function startBearScene(
   }
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
+      if(games.open)games.close();
+      if (store.open) store.close();
+      if (arena.open) arena.close();
+      if (milkTeaGame.open) milkTeaGame.close();
       endEntrance();
       stopCheekPinch(true);
       resetInput();

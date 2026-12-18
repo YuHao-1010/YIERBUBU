@@ -730,6 +730,11 @@ fn set_visible(window: &WebviewWindow, desktop: &Desktop, visible: bool) -> taur
 #[serde(rename_all = "camelCase")]
 pub enum MenuAction {
     Settings,
+    Park,
+    BearShop,
+    BubbleGame,
+    MilkTeaGame,
+    MiningGame,
     Hide,
     Show,
     Pause,
@@ -761,6 +766,35 @@ pub fn run_menu_action(app: &AppHandle, action: MenuAction) -> Result<(), String
     let desktop = app.state::<Desktop>();
     let apply = || -> tauri::Result<()> {
         match action {
+            MenuAction::Park => {
+                window.set_focus()?;
+                window.emit("pet-park", ())?;
+            }
+            MenuAction::BearShop => {
+                window.set_focus()?;
+                window.emit("pet-shop", ())?;
+            }
+            MenuAction::BubbleGame => {
+                window.set_focus()?;
+                window.emit("pet-bubbles", ())?;
+            }
+            MenuAction::MilkTeaGame => {
+                window.set_focus()?;
+                window.emit("pet-milk-tea-game", ())?;
+            }
+            MenuAction::MiningGame => {
+                let game = if let Some(existing) = app.get_webview_window("mining-game") {
+                    existing
+                } else {
+                    let config = app.config().app.windows.iter()
+                        .find(|config| config.label == "mining-game")
+                        .expect("missing mining-game window configuration");
+                    WebviewWindowBuilder::from_config(app, config)?.build()?
+                };
+                game.show()?;
+                game.unminimize()?;
+                game.set_focus()?;
+            }
             MenuAction::Settings => {
                 let app = app.clone();
                 async_runtime::spawn(async move {
@@ -899,7 +933,7 @@ pub fn pet_menu_paused(desktop: State<'_, Desktop>) -> bool {
 
 #[cfg(any(windows, target_os = "macos"))]
 #[tauri::command]
-pub fn close_pet_menu(window: WebviewWindow, action: Option<MenuAction>) -> Result<(), String> {
+pub async fn close_pet_menu(window: WebviewWindow, action: Option<MenuAction>) -> Result<(), String> {
     if window.label() != "pet-menu" {
         return Err("请从桌宠菜单操作".into());
     }

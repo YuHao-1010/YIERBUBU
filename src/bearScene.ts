@@ -776,7 +776,7 @@ export function drawBearScene(
   ctx: CanvasRenderingContext2D, leftMotion: PawMotion | null, rightMotion: PawMotion | null,
   workstation: Workstation, character: Character, facing: Facing, rub: HeadRubMotion,
   sweat: SweatMotion | null, chair?: ChairMotion, workstationOpacity = 1, deskIdle?: BearIdlePose | null,
-  characterOnly = false, gazeOffset?: Point,
+  characterOnly = false, gazeOffset?: Point, holdingSnack = false,
 ): HeadHitArea {
   const { mouse } = workstation;
   const seatBlend = chair?.seatBlend ?? 0;
@@ -786,7 +786,7 @@ export function drawBearScene(
   const sleep = deskIdle?.kind === 'sleep' ? deskIdle.pose : null;
   const nosePick = deskIdle?.kind === 'nosePick' ? deskIdle.pose : null;
   const idleBusy = phone ? phone.pawBlend : tea ? tea.armReach : boba ? boba.armReach : sleep ? sleep.pawFold : 0;
-  const pawFree = 1 - idleBusy;
+  const pawFree = holdingSnack ? 0 : 1 - idleBusy;
   const leftReach = smoothStep(leftMotion?.swing ?? 0) * pawFree;
   // 抠鼻的爪子收回来时，画面右侧的爪子才逐渐接过按键。
   const rightReach = smoothStep(rightMotion?.swing ?? 0) * pawFree * (1 - (nosePick?.lift ?? 0));
@@ -858,7 +858,7 @@ export function drawBearScene(
       if (restFade > 0.01) {
         ctx.save();
         ctx.globalAlpha *= restFade;
-        drawPaws(ctx, left, right, false, shoulderOverlap, localBodies);
+        if (!holdingSnack) drawPaws(ctx, left, right, false, shoulderOverlap, localBodies);
         ctx.restore();
       }
     }

@@ -32,13 +32,24 @@
       "focus": false,
       "acceptFirstMouse": true,
       "width": 180,
-      "height": 206,
+      "height": 346,
       "transparent": true,
       "decorations": false,
       "resizable": false,
       "shadow": false,
       "alwaysOnTop": true,
       "skipTaskbar": true
+    }, {
+      "label": "mining-game",
+      "url": "mining-game.html",
+      "create": false,
+      "title": "一二布布 · 双人挖矿",
+      "width": 720,
+      "height": 525,
+      "minWidth": 360,
+      "minHeight": 300,
+      "center": true,
+      "resizable": true
     }, {
       "label": "settings",
       "title": "一二和布布 · 设置",
@@ -59,6 +70,10 @@
         "identifier": "desktop-pet",
         "windows": ["main"],
         "permissions": ["core:window:allow-start-dragging", "core:event:allow-listen", "core:event:allow-unlisten"]
+      }, {
+        "identifier": "mining-game-window",
+        "windows": ["mining-game"],
+        "permissions": ["core:window:allow-close"]
       }]
     }
   },
